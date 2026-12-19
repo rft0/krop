@@ -4,9 +4,9 @@
 
 # Snapr
 
-**Press a key, drag, done.**<br>Screenshots and screen recordings for Windows, in one tiny app.
+**Press a key, drag, done.**<br>Screenshots and screen recordings for Windows, in one lightweight app.
 
-![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0E8F72) ![Written in Rust](https://img.shields.io/badge/Rust-2021-0E8F72?logo=rust&logoColor=white) [![MIT license](https://img.shields.io/badge/license-MIT-0E8F72)](LICENSE)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0E8F72) ![Written in Rust](https://img.shields.io/badge/Rust-2021-0E8F72?logo=rust&logoColor=white) [![Latest release](https://img.shields.io/github/v/release/rft0/snapr?color=0E8F72&label=release)](https://github.com/rft0/snapr/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-0E8F72)](LICENSE)
 
 [Install](#install) · [Shortcuts](#shortcuts) · [Recording](#recording) · [Settings](#settings) · [How it works](#how-it-works)
 
@@ -26,12 +26,23 @@ Snapr waits in the system tray until you press <kbd>PrtSc</kbd>. Then the screen
 - **Video:** [record the selected area](#recording) to an MP4 with sound, ready to paste into a chat.
 - **Precise:** move and resize the selection, or nudge it pixel by pixel with the arrow keys.
 - **Every monitor:** works across all your screens, including ones with different scaling.
-- **Small:** one `.exe` of about 700 KB. No installer, and almost no memory used while it waits.
+- **Small:** one `.exe` of about 800 KB with nothing to install, and about 1 MB of RAM while it waits.
 - **Yours to adjust:** change the hotkey, colours, file names and more in [one settings file](#settings).
 
 ## Install
 
-There's no ready-made download yet, so you build it yourself. You need [Rust](https://rustup.rs) with the MSVC toolchain.
+1. Download [**snapr.exe**](https://github.com/rft0/snapr/releases/latest/download/snapr.exe).
+2. Put it wherever you like and run it. Its icon appears in the system tray.
+3. To have it start with your PC, right-click the icon and turn on **Start with Windows**.
+
+> [!NOTE]
+> The app isn't signed, so Windows may say it protected your PC the first time. Click **More info**, then **Run anyway**.
+
+<details>
+<summary><b>Build it yourself</b></summary>
+<br>
+
+You need [Rust](https://rustup.rs) with the MSVC toolchain.
 
 ```powershell
 git clone https://github.com/rft0/snapr.git
@@ -39,7 +50,9 @@ cd snapr
 cargo build --release
 ```
 
-Then run `target\release\snapr.exe`. You can move that file anywhere you like. To have Snapr start with your PC, right-click its tray icon and turn on **Start with Windows**.
+The app is then in `target\release\snapr.exe`.
+
+</details>
 
 ## Shortcuts
 
