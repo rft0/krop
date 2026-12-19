@@ -1,4 +1,4 @@
-//! Colours, geometry and drawing shared by Snapr's windows.
+//! Colours, geometry and drawing shared by Krop's windows.
 
 use std::mem::zeroed;
 

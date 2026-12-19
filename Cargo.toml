@@ -1,6 +1,6 @@
 [package]
-name = "snapr"
-version = "1.0.0"
+name = "krop"
+version = "1.1.0"
 edition = "2021"
 description = "A tiny Lightshot-style screen snipping tool for Windows that lives in the tray and wakes up on PrtSc"
 license = "MIT"

@@ -50,7 +50,7 @@ pub fn info_box(owner: HWND, text: &str) {
 
 fn message_box(owner: HWND, text: &str, icon: u32) {
     let text = wide(text);
-    let title = wide("Snapr");
+    let title = wide("Krop");
     unsafe {
         MessageBoxW(
             if owner.is_null() { null_mut() } else { owner },

@@ -12,16 +12,16 @@ fn main() {
 
     // Application manifest: per-monitor DPI awareness (so screen coordinates
     // are real pixels) and Common Controls v6 (modern dialogs).
-    embed_manifest::embed_manifest(embed_manifest::new_manifest("Snapr.Snapr"))
+    embed_manifest::embed_manifest(embed_manifest::new_manifest("Krop.Krop"))
         .expect("unable to embed manifest file");
 
-    // The icon and name Windows shows for snapr.exe.
-    let icon = PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("snapr.ico");
+    // The icon and name Windows shows for krop.exe.
+    let icon = PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("krop.ico");
     write_ico(&icon).expect("unable to write the icon");
     winresource::WindowsResource::new()
         .set_icon(icon.to_str().expect("the build folder's path isn't valid Unicode"))
-        .set("ProductName", "Snapr")
-        .set("FileDescription", "Snapr")
+        .set("ProductName", "Krop")
+        .set("FileDescription", "Krop")
         .compile()
         .expect("unable to embed the icon");
 }

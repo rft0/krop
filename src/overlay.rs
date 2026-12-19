@@ -25,7 +25,7 @@ use crate::record;
 use crate::ui::*;
 use crate::util::{error_box, wide};
 
-const CLASS_NAME: &str = "Snapr.Overlay";
+const CLASS_NAME: &str = "Krop.Overlay";
 
 /// Which edges a resize grip moves.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -172,7 +172,7 @@ pub fn start() {
     };
     unsafe {
         let class = wide(CLASS_NAME);
-        let title = wide("Snapr");
+        let title = wide("Krop");
         let hwnd = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             class.as_ptr(),

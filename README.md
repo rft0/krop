@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="assets/icon.svg" width="112" alt="Snapr icon: white crop marks on a green square">
+<img src="assets/icon.svg" width="112" alt="Krop icon: white crop marks on a green square">
 
-# Snapr
+# Krop
 
 **Press a key, drag, done.**<br>Screenshots and screen recordings for Windows, in one lightweight app.
 
-![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0E8F72) ![Written in Rust](https://img.shields.io/badge/Rust-2021-0E8F72?logo=rust&logoColor=white) [![Latest release](https://img.shields.io/github/v/release/rft0/snapr?color=0E8F72&label=release)](https://github.com/rft0/snapr/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-0E8F72)](LICENSE)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0E8F72) ![Written in Rust](https://img.shields.io/badge/Rust-2021-0E8F72?logo=rust&logoColor=white) [![Latest release](https://img.shields.io/github/v/release/rft0/krop?color=0E8F72&label=release)](https://github.com/rft0/krop/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-0E8F72)](LICENSE)
 
 [Install](#install) · [Shortcuts](#shortcuts) · [Recording](#recording) · [Settings](#settings) · [How it works](#how-it-works)
 
@@ -14,7 +14,7 @@
 
 </div>
 
-Snapr waits in the system tray until you press <kbd>PrtSc</kbd>. Then the screen freezes and you:
+Krop waits in the system tray until you press <kbd>PrtSc</kbd>. Then the screen freezes and you:
 
 1. **Drag** over the part you want.
 2. **Draw** on it with the pen, if you like.
@@ -31,7 +31,7 @@ Snapr waits in the system tray until you press <kbd>PrtSc</kbd>. Then the screen
 
 ## Install
 
-1. Download [**snapr.exe**](https://github.com/rft0/snapr/releases/latest/download/snapr.exe).
+1. Download [**krop.exe**](https://github.com/rft0/krop/releases/latest/download/krop.exe).
 2. Put it wherever you like and run it. Its icon appears in the system tray.
 3. To have it start with your PC, right-click the icon and turn on **Start with Windows**.
 
@@ -45,12 +45,12 @@ Snapr waits in the system tray until you press <kbd>PrtSc</kbd>. Then the screen
 You need [Rust](https://rustup.rs) with the MSVC toolchain.
 
 ```powershell
-git clone https://github.com/rft0/snapr.git
-cd snapr
+git clone https://github.com/rft0/krop.git
+cd krop
 cargo build --release
 ```
 
-The app is then in `target\release\snapr.exe`.
+The app is then in `target\release\krop.exe`.
 
 </details>
 
@@ -92,9 +92,9 @@ Recordings include the sound your PC plays. To record your voice as well, set `v
 
 ## Settings
 
-<img src="assets/menu.png" align="right" width="260" alt="Snapr's tray menu: Capture area, Start with Windows, Settings, Restart and Exit">
+<img src="assets/menu.png" align="right" width="260" alt="Krop's tray menu: Capture area, Start with Windows, Settings, Restart and Exit">
 
-Right-click the tray icon and choose **Settings** to open `%USERPROFILE%\.snapr\config.toml` in Notepad. Changes apply as soon as you save the file.
+Right-click the tray icon and choose **Settings** to open `%USERPROFILE%\.krop\config.toml` in Notepad. Changes apply as soon as you save the file.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -102,7 +102,7 @@ Right-click the tray icon and choose **Settings** to open `%USERPROFILE%\.snapr\
 | `menu_theme` | `"system"` | Tray menu colour: `"system"`, `"dark"` or `"light"` |
 | `save_folder` | `''` | Folder for saved files. Empty means Pictures for screenshots and Videos for recordings. `~` means your user folder. |
 | `ask_where_to_save` | `true` | `false` saves screenshots straight to `save_folder` without a dialog, as recordings always do |
-| `file_name` | `"snapr_{date}_{time}"` | Name of saved files, without `.png` or `.mp4` |
+| `file_name` | `"krop_{date}_{time}"` | Name of saved files, without `.png` or `.mp4` |
 | `dim` | `50` | How much the screen darkens while you select, 0 to 90 |
 | `accent_color` | `"#4C8DFF"` | Colour of the selection border and handles |
 | `pen_color` | `"#FF3B30"` | Colour of the pen |
@@ -112,17 +112,17 @@ Right-click the tray icon and choose **Settings** to open `%USERPROFILE%\.snapr\
 | `video_cursor` | `true` | Show the mouse cursor in recordings |
 | `video_sound` | `"computer"` | Sound in recordings: `"computer"` for what your PC plays, `"microphone"`, `"both"` or `"off"` |
 | `show_hint` | `true` | Show the tip at the top of the screen |
-| `show_startup_message` | `true` | Show a notification when you start Snapr yourself |
+| `show_startup_message` | `true` | Show a notification when you start Krop yourself |
 
-Put folder paths in single quotes, like `'D:\Screenshots'`. In double quotes, TOML reads backslashes as special characters. If the file has a mistake, Snapr tells you what's wrong and keeps your previous settings.
+Put folder paths in single quotes, like `'D:\Screenshots'`. In double quotes, TOML reads backslashes as special characters. If the file has a mistake, Krop tells you what's wrong and keeps your previous settings.
 
 ## Good to know
 
 <details>
-<summary><b>The Windows Snipping Tool opens instead of Snapr</b></summary>
+<summary><b>The Windows Snipping Tool opens instead of Krop</b></summary>
 <br>
 
-Snapr normally gets <kbd>PrtSc</kbd> before Windows does. If the Snipping Tool still opens, turn off **Use the Print screen key to open screen capture** in *Settings → Accessibility → Keyboard*, or pick another `hotkey`.
+Krop normally gets <kbd>PrtSc</kbd> before Windows does. If the Snipping Tool still opens, turn off **Use the Print screen key to open screen capture** in *Settings → Accessibility → Keyboard*, or pick another `hotkey`.
 
 </details>
 
@@ -130,7 +130,7 @@ Snapr normally gets <kbd>PrtSc</kbd> before Windows does. If the Snipping Tool s
 <summary><b>What about Alt+PrtSc and Win+PrtSc?</b></summary>
 <br>
 
-They still do what Windows normally does. Snapr only reacts to the exact key or combination you set as `hotkey`.
+They still do what Windows normally does. Krop only reacts to the exact key or combination you set as `hotkey`.
 
 </details>
 
@@ -154,9 +154,17 @@ The dark menu needs Windows 10 version 1903 or later. If yours is newer, check t
 
 </details>
 
+<details>
+<summary><b>Where did Snapr go?</b></summary>
+<br>
+
+Krop was called Snapr in version 1.0. Exit Snapr, then start Krop. It takes over your settings and the *Start with Windows* option.
+
+</details>
+
 ## How it works
 
-Snapr has no GUI framework. It talks to the Windows API directly through [`windows-sys`](https://crates.io/crates/windows-sys) and draws its interface with GDI. Pen strokes are drawn by its own code, so they come out smooth. Screenshots go to the clipboard both as a bitmap, which almost every app accepts, and as a PNG.
+Krop has no GUI framework. It talks to the Windows API directly through [`windows-sys`](https://crates.io/crates/windows-sys) and draws its interface with GDI. Pen strokes are drawn by its own code, so they come out smooth. Screenshots go to the clipboard both as a bitmap, which almost every app accepts, and as a PNG.
 
 For recordings, frames come straight from the graphics card (DXGI desktop duplication) and go to the H.264 encoder built into Windows (Media Foundation). Sound comes from WASAPI and is placed by its timestamps, so it stays in step with the picture.
 

@@ -1,4 +1,4 @@
-//! User settings: `%USERPROFILE%\.snapr\config.toml`.
+//! User settings: `%USERPROFILE%\.krop\config.toml`.
 //!
 //! The file is created with commented defaults on first run and watched for
 //! changes, so edits apply as soon as they are saved. A file with a mistake in
@@ -22,9 +22,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW;
 use crate::sound::Input;
 use crate::util::{rgb, wide};
 
-const TEMPLATE: &str = r##"# Snapr settings
+const TEMPLATE: &str = r##"# Krop settings
 # Changes apply as soon as you save this file. No restart needed.
-# To go back to the defaults, delete this file and start Snapr again.
+# To go back to the defaults, delete this file and start Krop again.
 
 # Key that starts a capture.
 # Examples: "PrtSc", "F9", "Ctrl+Shift+S", "Alt+PrtSc"
@@ -43,7 +43,7 @@ save_folder = ''
 ask_where_to_save = true
 
 # Name of saved files, without ".png" or ".mp4". {date} and {time} are filled in.
-file_name = "snapr_{date}_{time}"
+file_name = "krop_{date}_{time}"
 
 # How much the screen darkens while you select, from 0 (not at all) to 90.
 dim = 50
@@ -72,7 +72,7 @@ video_sound = "computer"
 # Show the tip at the top of the screen before you select something.
 show_hint = true
 
-# Show a "Snapr is running" notification when you start it yourself.
+# Show a "Krop is running" notification when you start it yourself.
 show_startup_message = true
 "##;
 
@@ -184,7 +184,7 @@ impl Config {
 
 impl Default for Config {
     fn default() -> Config {
-        Config { file_name: "snapr_{date}_{time}".into(), ..Config::DEFAULT }
+        Config { file_name: "krop_{date}_{time}".into(), ..Config::DEFAULT }
     }
 }
 
@@ -363,7 +363,7 @@ impl Hotkey {
             } else {
                 vk = key_code(part);
                 if vk.is_none() {
-                    return bad("isn't a key Snapr knows. Try \"PrtSc\", \"F9\" or \"Ctrl+Shift+S\".");
+                    return bad("isn't a key Krop knows. Try \"PrtSc\", \"F9\" or \"Ctrl+Shift+S\".");
                 }
             }
         }
@@ -428,11 +428,45 @@ pub fn get() -> Config {
 }
 
 fn dir() -> Option<PathBuf> {
-    Some(std::env::home_dir()?.join(".snapr"))
+    Some(std::env::home_dir()?.join(".krop"))
 }
 
 pub fn path() -> Option<PathBuf> {
     Some(dir()?.join("config.toml"))
+}
+
+/// Krop was called Snapr in version 1.0. Bring the settings from back then
+/// along, unless there are new ones already.
+pub fn adopt_old_settings() {
+    let (Some(home), Some(new)) = (std::env::home_dir(), path()) else { return };
+    let old_dir = home.join(".snapr");
+    let old = old_dir.join("config.toml");
+    if new.exists() {
+        return;
+    }
+    let Ok(text) = std::fs::read_to_string(&old) else { return };
+    let written = dir().is_some_and(|d| std::fs::create_dir_all(d).is_ok())
+        && std::fs::write(&new, with_new_name(&text)).is_ok();
+    if written {
+        let _ = std::fs::remove_file(&old);
+        let _ = std::fs::remove_dir(&old_dir); // only works if nothing else is in it
+    }
+}
+
+/// Use the new name in comments and in the default file name, and leave
+/// everything people set themselves alone.
+fn with_new_name(text: &str) -> String {
+    text.split_inclusive('\n')
+        .map(|line| {
+            if line.starts_with('#') {
+                line.replace("Snapr", "Krop")
+            } else if line.trim_end() == "file_name = \"snapr_{date}_{time}\"" {
+                line.replace("snapr", "krop")
+            } else {
+                line.to_string()
+            }
+        })
+        .collect()
 }
 
 /// Write the commented defaults if there is no config file yet.
@@ -557,6 +591,14 @@ mod tests {
         assert!(err("file_name = \"a/b\"").starts_with("file_name:"));
         // Double quotes turn backslashes into escapes: the classic Windows path mistake.
         assert!(err("save_folder = \"C:\\Shots\"").starts_with("Line 1:"));
+    }
+
+    #[test]
+    fn old_settings_keep_what_people_chose() {
+        let old = "# Snapr settings\r\nsave_folder = 'D:\\Snapr'\r\nfile_name = \"snapr_{date}_{time}\"\r\nhotkey = \"F6\"";
+        let new = "# Krop settings\r\nsave_folder = 'D:\\Snapr'\r\nfile_name = \"krop_{date}_{time}\"\r\nhotkey = \"F6\"";
+        assert_eq!(with_new_name(old), new);
+        assert_eq!(with_new_name("file_name = \"my snapr\"\n"), "file_name = \"my snapr\"\n");
     }
 
     #[test]

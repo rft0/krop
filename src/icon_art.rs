@@ -1,6 +1,6 @@
-// The Snapr icon: white crop marks on a green rounded square.
+// The Krop icon: white crop marks on a green rounded square.
 //
-// Shared by the app (tray icon) and build.rs (the icon of snapr.exe), so it
+// Shared by the app (tray icon) and build.rs (the icon of krop.exe), so it
 // only uses the standard library. `assets/icon.svg` is the same drawing for
 // the README; keep them in step.
 

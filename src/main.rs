@@ -1,4 +1,4 @@
-//! Snapr — a tiny Lightshot-style screen snipping tool.
+//! Krop — a tiny Lightshot-style screen snipping tool.
 //!
 //! Runs in the system tray. Pressing PrtSc freezes the screen, lets you drag a
 //! region, then copy it (Ctrl+C / Enter / double-click), save it (Ctrl+S) or
@@ -82,12 +82,12 @@ fn main() {
 
         let restarted = std::env::args().any(|a| a == RESTART_FLAG);
         if !claim_single_instance(if restarted { Duration::from_secs(10) } else { Duration::ZERO }) {
-            util::info_box(null_mut(), "Snapr is already running.\nLook for its icon in the system tray.");
+            util::info_box(null_mut(), "Krop is already running.\nLook for its icon in the system tray.");
             return;
         }
 
         let hinst = GetModuleHandleW(null());
-        let class = wide("Snapr.Main");
+        let class = wide("Krop.Main");
         let wc = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
             lpfnWndProc: Some(main_wndproc),
@@ -99,17 +99,20 @@ fn main() {
         overlay::register_class(hinst);
         record::register_classes(hinst);
 
-        let title = wide("Snapr");
+        let title = wide("Krop");
         let hwnd = CreateWindowExW(
             0, class.as_ptr(), title.as_ptr(), WS_OVERLAPPED,
             0, 0, 0, 0, null_mut(), null_mut(), hinst, null(),
         );
         if hwnd.is_null() {
-            util::error_box(null_mut(), "Snapr could not start (failed to create its window).");
+            util::error_box(null_mut(), "Krop could not start (failed to create its window).");
             return;
         }
         MAIN_HWND.store(hwnd, Ordering::Relaxed);
         TASKBAR_CREATED.store(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()), Ordering::Relaxed);
+
+        config::adopt_old_settings();
+        autostart::adopt_old_entry();
 
         // A problem with the config is reported below, once there is a tray icon.
         let config_error = config::ensure_exists().and_then(|_| config::reload()).err();
@@ -127,11 +130,11 @@ fn main() {
 
         let autostarted = std::env::args().any(|a| a == autostart::AUTOSTART_FLAG);
         if let Some(e) = config_error {
-            notify("Snapr is using its default settings", &e);
+            notify("Krop is using its default settings", &e);
         } else if !hotkey_ok {
             notify_hotkey_taken(cfg.hotkey);
         } else if !autostarted && cfg.show_startup_message {
-            notify("Snapr is running", &format!("Press {} to capture a part of the screen.", cfg.hotkey));
+            notify("Krop is running", &format!("Press {} to capture a part of the screen.", cfg.hotkey));
         }
 
         let mut msg: MSG = zeroed();
@@ -148,7 +151,7 @@ fn main() {
 
 /// True if this is the only running copy. Keeps checking for up to `patience`.
 unsafe fn claim_single_instance(patience: Duration) -> bool {
-    let name = wide("Local\\Snapr.SingleInstance");
+    let name = wide("Local\\Krop.SingleInstance");
     let start = Instant::now();
     loop {
         let mutex = CreateMutexW(null(), 0, name.as_ptr());
@@ -183,7 +186,7 @@ unsafe fn apply_hotkey(hwnd: HWND, key: Hotkey) -> bool {
 
 fn notify_hotkey_taken(key: Hotkey) {
     notify(
-        &format!("Snapr couldn't grab {key}"),
+        &format!("Krop couldn't grab {key}"),
         "Another app is using it. Click the tray icon to capture, or pick another key in the settings.",
     );
 }
@@ -255,7 +258,7 @@ unsafe extern "system" fn main_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lpa
                     }
                 }
                 Ok(false) => {}
-                Err(e) => notify("Snapr settings not applied", &e),
+                Err(e) => notify("Krop settings not applied", &e),
             }
             0
         }
@@ -324,7 +327,7 @@ unsafe fn restart(hwnd: HWND) {
         Ok(_) => {
             DestroyWindow(hwnd);
         }
-        Err(e) => util::error_box(null_mut(), &format!("Couldn't restart Snapr: {e}")),
+        Err(e) => util::error_box(null_mut(), &format!("Couldn't restart Krop: {e}")),
     }
 }
 
@@ -364,7 +367,7 @@ unsafe fn tray_add(hwnd: HWND) {
 }
 
 fn tray_tip() -> String {
-    format!("Snapr — press {} to capture", config::get().hotkey)
+    format!("Krop — press {} to capture", config::get().hotkey)
 }
 
 unsafe fn tray_update_tip(hwnd: HWND) {

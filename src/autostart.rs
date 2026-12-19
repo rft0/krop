@@ -8,7 +8,9 @@ use windows_sys::Win32::System::Registry::*;
 use crate::util::wide;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const VALUE_NAME: &str = "Snapr";
+const VALUE_NAME: &str = "Krop";
+/// What the entry was called in version 1.0.
+const OLD_VALUE_NAME: &str = "Snapr";
 pub const AUTOSTART_FLAG: &str = "--autostart";
 
 fn open(access: u32) -> Option<HKEY> {
@@ -25,6 +27,20 @@ pub fn is_enabled() -> bool {
         let rc = RegQueryValueExW(hkey, name.as_ptr(), null(), null_mut(), null_mut(), null_mut());
         RegCloseKey(hkey);
         rc == ERROR_SUCCESS
+    }
+}
+
+/// Replace an entry from version 1.0, which starts the old program.
+pub fn adopt_old_entry() {
+    let Some(hkey) = open(KEY_SET_VALUE) else { return };
+    let name = wide(OLD_VALUE_NAME);
+    let existed = unsafe {
+        let rc = RegDeleteValueW(hkey, name.as_ptr());
+        RegCloseKey(hkey);
+        rc == ERROR_SUCCESS
+    };
+    if existed {
+        set_enabled(true);
     }
 }
 

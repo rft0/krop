@@ -1,7 +1,7 @@
 //! Writing MP4 files (H.264 and AAC) with Media Foundation, the encoder in Windows.
 //!
 //! The Media Foundation libraries are loaded when a recording starts rather
-//! than linked: "N" editions of Windows don't have them, and Snapr should
+//! than linked: "N" editions of Windows don't have them, and Krop should
 //! still start there. It also keeps them out of memory while idle.
 
 use std::ffi::c_void;
@@ -315,7 +315,7 @@ mod tests {
         unsafe {
             CoInitializeEx(std::ptr::null(), COINIT_MULTITHREADED as _);
         }
-        let dir = std::env::temp_dir().join("snapr-encode-test");
+        let dir = std::env::temp_dir().join("krop-encode-test");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("sync.mp4");
         let format = Format { width: 320, height: 240, fps: 60, bitrate: 2_000_000, sound: true };
@@ -341,7 +341,7 @@ mod tests {
         unsafe {
             CoInitializeEx(std::ptr::null(), COINIT_MULTITHREADED as _);
         }
-        let dir = std::env::temp_dir().join("snapr-encode-test");
+        let dir = std::env::temp_dir().join("krop-encode-test");
         std::fs::create_dir_all(&dir).unwrap();
         for (w, h) in [(64, 64), (130, 70), (602, 402), (1920, 1080)] {
             for software in [false, true] {

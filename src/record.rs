@@ -34,8 +34,8 @@ use crate::sound::{Input, Sound, RATE};
 use crate::ui::*;
 use crate::util::{error_box, wide};
 
-const BAR_CLASS: &str = "Snapr.RecordBar";
-const BORDER_CLASS: &str = "Snapr.RecordBorder";
+const BAR_CLASS: &str = "Krop.RecordBar";
+const BORDER_CLASS: &str = "Krop.RecordBorder";
 
 /// The worker is done; its result is waiting to be collected.
 const WM_APP_DONE: u32 = WM_APP + 10;
@@ -168,7 +168,7 @@ pub fn stop() {
     tell_worker(SAVE);
 }
 
-/// Stop, save and wait for the file to be complete. For when Snapr is closing.
+/// Stop, save and wait for the file to be complete. For when Krop is closing.
 pub fn finish_now() -> Result<(), String> {
     stop();
     match take() {
@@ -334,7 +334,7 @@ unsafe fn create_window(class: &str, extra_style: u32, at: R) -> HWND {
     let hwnd = CreateWindowExW(
         WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | extra_style,
         wide(class).as_ptr(),
-        wide("Snapr recording").as_ptr(),
+        wide("Krop recording").as_ptr(),
         WS_POPUP,
         at.l,
         at.t,
@@ -713,7 +713,7 @@ mod tests {
                 }
                 let bgra = dib.pixels().iter().flat_map(|p| p.to_le_bytes()).collect();
                 let img = crate::capture::Image { width: w as u32, height: h as u32, bgra };
-                let file = std::env::temp_dir().join(format!("snapr-bar-{state}-{scale}.png"));
+                let file = std::env::temp_dir().join(format!("krop-bar-{state}-{scale}.png"));
                 std::fs::write(file, output::encode_png(&img, true).unwrap()).unwrap();
             }
         }

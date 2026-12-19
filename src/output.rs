@@ -1,4 +1,4 @@
-//! Getting a snip out of Snapr: clipboard and files.
+//! Getting a snip out of Krop: clipboard and files.
 
 use std::io::Write;
 use std::os::windows::ffi::OsStrExt;

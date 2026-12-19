@@ -6,7 +6,7 @@ use std::ptr::null_mut;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, HICON, ICONINFO};
 
-/// The Snapr icon, drawn at exactly `size` pixels.
+/// The Krop icon, drawn at exactly `size` pixels.
 pub fn create(size: i32) -> HICON {
     let size = size.max(16);
     let pixels = crate::icon_art::render(size as usize);
