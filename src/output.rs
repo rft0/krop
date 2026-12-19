@@ -1,6 +1,9 @@
-//! Getting a snip out of Snapr: clipboard and PNG files.
+//! Getting a snip out of Snapr: clipboard and files.
 
+use std::io::Write;
+use std::os::windows::ffi::OsStrExt;
 use std::mem::{size_of, zeroed};
+use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -9,16 +12,25 @@ use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::DataExchange::*;
 use windows_sys::Win32::System::Memory::*;
-use windows_sys::Win32::System::Ole::CF_DIB;
+use windows_sys::Win32::System::Ole::{CF_DIB, CF_HDROP};
 use windows_sys::Win32::System::SystemInformation::GetLocalTime;
 use windows_sys::Win32::UI::Controls::Dialogs::*;
-use windows_sys::Win32::UI::Shell::{FOLDERID_Pictures, SHGetKnownFolderPath};
+use windows_sys::core::GUID;
+use windows_sys::Win32::UI::Shell::{FOLDERID_Pictures, FOLDERID_Videos, SHGetKnownFolderPath};
 
 use crate::capture::Image;
+use crate::config::Config;
 use crate::util::{from_wide_ptr, wide};
 
 /// Folder of the last successful save, so the next dialog opens there.
 static LAST_DIR: Mutex<Option<String>> = Mutex::new(None);
+
+/// Go back to the configured folder, after the settings changed.
+pub fn forget_last_dir() {
+    if let Ok(mut g) = LAST_DIR.lock() {
+        *g = None;
+    }
+}
 
 pub fn encode_png(img: &Image, fast: bool) -> Result<Vec<u8>, String> {
     let mut rgb = Vec::with_capacity(img.width as usize * img.height as usize * 3);
@@ -76,23 +88,52 @@ unsafe fn set_clipboard(format: u32, data: &[u8]) -> bool {
     true // the clipboard owns `mem` now
 }
 
+/// Opens and empties the clipboard, waiting a moment if another app has it.
+unsafe fn open_clipboard(owner: HWND) -> Result<(), String> {
+    for _ in 0..20 {
+        if OpenClipboard(owner) != 0 {
+            EmptyClipboard();
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    Err("The clipboard is in use by another program. Please try again.".into())
+}
+
+/// Puts a file on the clipboard, as if it was copied in Explorer.
+pub fn copy_file_to_clipboard(owner: HWND, path: &Path) -> Result<(), String> {
+    // DROPFILES: offset of the list, a point, two flags. The last flag says
+    // UTF-16. The list of paths ends with an empty one.
+    let mut files = Vec::new();
+    for field in [20u32, 0, 0, 0, 1] {
+        files.extend_from_slice(&field.to_le_bytes());
+    }
+    for unit in path.as_os_str().encode_wide().chain([0, 0]) {
+        files.extend_from_slice(&unit.to_le_bytes());
+    }
+    const DROPEFFECT_COPY: u32 = 1;
+    unsafe {
+        open_clipboard(owner)?;
+        let ok = set_clipboard(CF_HDROP as u32, &files);
+        let fmt = RegisterClipboardFormatW(wide("Preferred DropEffect").as_ptr());
+        if fmt != 0 {
+            set_clipboard(fmt, &DROPEFFECT_COPY.to_le_bytes());
+        }
+        CloseClipboard();
+        if ok {
+            Ok(())
+        } else {
+            Err("Couldn't put the recording on the clipboard.".into())
+        }
+    }
+}
+
 /// Puts the image on the clipboard as a bitmap (for everything) and PNG (for apps that prefer it).
 pub fn copy_to_clipboard(owner: HWND, img: &Image) -> Result<(), String> {
     let dib = to_dib(img);
     let png = encode_png(img, true).ok();
     unsafe {
-        let mut opened = false;
-        for _ in 0..20 {
-            if OpenClipboard(owner) != 0 {
-                opened = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(25));
-        }
-        if !opened {
-            return Err("The clipboard is in use by another program. Please try again.".into());
-        }
-        EmptyClipboard();
+        open_clipboard(owner)?;
         let ok = set_clipboard(CF_DIB as u32, &dib);
         if let Some(png) = png {
             let fmt = RegisterClipboardFormatW(wide("PNG").as_ptr());
@@ -109,38 +150,80 @@ pub fn copy_to_clipboard(owner: HWND, img: &Image) -> Result<(), String> {
     }
 }
 
-fn pictures_dir() -> Option<String> {
+fn known_folder(id: &GUID) -> Option<PathBuf> {
     unsafe {
         let mut p = null_mut();
-        if SHGetKnownFolderPath(&FOLDERID_Pictures, 0, null_mut(), &mut p) < 0 {
+        if SHGetKnownFolderPath(id, 0, null_mut(), &mut p) < 0 {
             return None;
         }
         let s = from_wide_ptr(p);
         CoTaskMemFree(p as _);
-        (!s.is_empty()).then_some(s)
+        (!s.is_empty()).then(|| PathBuf::from(s))
     }
 }
 
-fn default_file_name() -> String {
-    unsafe {
+/// Fill in `{date}` and `{time}`. The result has no extension.
+fn file_stem(pattern: &str) -> String {
+    let t = unsafe {
         let mut t: SYSTEMTIME = zeroed();
         GetLocalTime(&mut t);
-        format!(
-            "snapr_{:04}-{:02}-{:02}_{:02}-{:02}-{:02}.png",
-            t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond
-        )
+        t
+    };
+    pattern
+        .replace("{date}", &format!("{:04}-{:02}-{:02}", t.wYear, t.wMonth, t.wDay))
+        .replace("{time}", &format!("{:02}-{:02}-{:02}", t.wHour, t.wMinute, t.wSecond))
+}
+
+fn save_folder(cfg: &Config) -> Option<PathBuf> {
+    cfg.save_folder.clone().or_else(|| known_folder(&FOLDERID_Pictures))
+}
+
+/// Saves into the configured folder without asking. Never overwrites a file.
+pub fn save_directly(img: &Image, cfg: &Config) -> Result<PathBuf, String> {
+    let dir = save_folder(cfg).ok_or("Couldn't find your Pictures folder. Set save_folder in the settings.")?;
+    let bytes = encode_png(img, false)?;
+    std::fs::create_dir_all(&dir)
+        .and_then(|()| create_new(&dir, &file_stem(&cfg.file_name), "png"))
+        .and_then(|(mut file, path)| file.write_all(&bytes).map(|()| path))
+        .map_err(|e| format!("Couldn't save to {}:\n{e}", dir.display()))
+}
+
+/// Creates an empty file for a recording, so nothing else takes the name.
+pub fn reserve_video(cfg: &Config) -> Result<PathBuf, String> {
+    let dir = cfg
+        .save_folder
+        .clone()
+        .or_else(|| known_folder(&FOLDERID_Videos))
+        .ok_or("Couldn't find your Videos folder. Set save_folder in the settings.")?;
+    std::fs::create_dir_all(&dir)
+        .and_then(|()| create_new(&dir, &file_stem(&cfg.file_name), "mp4"))
+        .map(|(_, path)| path)
+        .map_err(|e| format!("Couldn't save to {}:\n{e}", dir.display()))
+}
+
+/// Creates `stem.png`, or `stem (2).png` and so on if that name is taken.
+fn create_new(dir: &Path, stem: &str, extension: &str) -> std::io::Result<(std::fs::File, PathBuf)> {
+    let mut n = 1;
+    loop {
+        let name = if n == 1 { format!("{stem}.{extension}") } else { format!("{stem} ({n}).{extension}") };
+        let path = dir.join(name);
+        match std::fs::File::create_new(&path) {
+            Ok(file) => return Ok((file, path)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
+            Err(e) => return Err(e),
+        }
     }
 }
 
 /// Shows a Save As dialog. `Ok(false)` means the user cancelled.
-pub fn save_with_dialog(owner: HWND, img: &Image) -> Result<bool, String> {
+pub fn save_with_dialog(owner: HWND, img: &Image, cfg: &Config) -> Result<bool, String> {
     let mut file = [0u16; 1024];
-    crate::util::copy_wstr(&mut file, &default_file_name());
+    crate::util::copy_wstr(&mut file, &format!("{}.png", file_stem(&cfg.file_name)));
 
     let mut filter: Vec<u16> = "PNG image (*.png)\0*.png\0".encode_utf16().collect();
     filter.push(0);
     let last = LAST_DIR.lock().ok().and_then(|g| g.clone());
-    let init_dir = wide(&last.or_else(pictures_dir).unwrap_or_default());
+    let init_dir = wide(&last.or_else(|| save_folder(cfg).map(|p| p.display().to_string())).unwrap_or_default());
     let title = wide("Save screenshot");
     let def_ext = wide("png");
 

@@ -18,80 +18,14 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::capture::{self, Dib, Image, Screenshot};
+use crate::config;
+use crate::ink::{Area, Ink};
 use crate::output;
-use crate::util::{error_box, rgb, wide};
+use crate::record;
+use crate::ui::*;
+use crate::util::{error_box, wide};
 
 const CLASS_NAME: &str = "Snapr.Overlay";
-
-const ACCENT: u32 = rgb(0x4C, 0x8D, 0xFF);
-const PANEL: u32 = rgb(0x1E, 0x1F, 0x24);
-const PANEL_BORDER: u32 = rgb(0x3A, 0x3C, 0x44);
-const PANEL_HOVER: u32 = rgb(0x3A, 0x3D, 0x46);
-const DANGER: u32 = rgb(0xE0, 0x43, 0x4B);
-const TEXT: u32 = rgb(0xF2, 0xF3, 0xF5);
-const WHITE: u32 = rgb(0xFF, 0xFF, 0xFF);
-
-// ---------------------------------------------------------------------------
-// Small geometry helpers
-// ---------------------------------------------------------------------------
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-struct R {
-    l: i32,
-    t: i32,
-    r: i32,
-    b: i32,
-}
-
-impl R {
-    const fn new(l: i32, t: i32, r: i32, b: i32) -> R {
-        R { l, t, r, b }
-    }
-    fn w(&self) -> i32 {
-        self.r - self.l
-    }
-    fn h(&self) -> i32 {
-        self.b - self.t
-    }
-    fn is_empty(&self) -> bool {
-        self.w() <= 0 || self.h() <= 0
-    }
-    fn contains(&self, p: POINT) -> bool {
-        p.x >= self.l && p.x < self.r && p.y >= self.t && p.y < self.b
-    }
-    fn normalized(&self) -> R {
-        R::new(self.l.min(self.r), self.t.min(self.b), self.l.max(self.r), self.t.max(self.b))
-    }
-    fn inflate(&self, d: i32) -> R {
-        R::new(self.l - d, self.t - d, self.r + d, self.b + d)
-    }
-    fn offset(&self, dx: i32, dy: i32) -> R {
-        R::new(self.l + dx, self.t + dy, self.r + dx, self.b + dy)
-    }
-    fn clamp_to(&self, o: &R) -> R {
-        R::new(
-            self.l.clamp(o.l, o.r),
-            self.t.clamp(o.t, o.b),
-            self.r.clamp(o.l, o.r),
-            self.b.clamp(o.t, o.b),
-        )
-    }
-    fn intersect(&self, o: &R) -> R {
-        R::new(self.l.max(o.l), self.t.max(o.t), self.r.min(o.r), self.b.min(o.b))
-    }
-    fn union(&self, o: &R) -> R {
-        R::new(self.l.min(o.l), self.t.min(o.t), self.r.max(o.r), self.b.max(o.b))
-    }
-    fn win(&self) -> RECT {
-        RECT { left: self.l, top: self.t, right: self.r, bottom: self.b }
-    }
-    fn from_win(r: &RECT) -> R {
-        R::new(r.left, r.top, r.right, r.bottom)
-    }
-    fn centre(&self) -> POINT {
-        POINT { x: (self.l + self.r) / 2, y: (self.t + self.b) / 2 }
-    }
-}
 
 /// Which edges a resize grip moves.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -104,17 +38,21 @@ struct Grip {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Tool {
+    Pen,
+    Record,
     Save,
     Copy,
     Close,
 }
 
 impl Tool {
-    const ALL: [Tool; 3] = [Tool::Save, Tool::Copy, Tool::Close];
+    const ALL: [Tool; 5] = [Tool::Pen, Tool::Record, Tool::Save, Tool::Copy, Tool::Close];
 
     /// Segoe MDL2 Assets glyphs.
     fn glyph(self) -> &'static str {
         match self {
+            Tool::Pen => "\u{E70F}",
+            Tool::Record => "\u{E714}",
             Tool::Save => "\u{E74E}",
             Tool::Copy => "\u{E8C8}",
             Tool::Close => "\u{E711}",
@@ -122,6 +60,8 @@ impl Tool {
     }
     fn tooltip(self) -> &'static str {
         match self {
+            Tool::Pen => "Pen  (P)",
+            Tool::Record => "Record video  (R)",
             Tool::Save => "Save  (Ctrl+S)",
             Tool::Copy => "Copy  (Ctrl+C)",
             Tool::Close => "Close  (Esc)",
@@ -135,6 +75,8 @@ enum Drag {
     Create { anchor: POINT },
     Move { start: POINT, orig: R },
     Resize { grip: Grip, start: POINT, orig: R },
+    /// A pen stroke; its points live in `Overlay::ink`.
+    Draw,
 }
 
 /// Side effects to run once the state borrow is released.
@@ -145,6 +87,7 @@ enum Action {
     Close,
     Copy,
     Save,
+    Record,
 }
 
 // ---------------------------------------------------------------------------
@@ -163,6 +106,14 @@ struct Overlay {
     scale: f32,
     ui_font: HFONT,
     icon_font: HFONT,
+    accent: u32,
+    show_hint: bool,
+    /// The pen is picked up: dragging draws instead of moving the selection.
+    pen: bool,
+    pen_color: u32,
+    pen_width: u32,
+    /// Created with the first stroke, as it needs a copy of the screenshot.
+    ink: Option<Ink>,
 }
 
 impl Drop for Overlay {
@@ -214,7 +165,8 @@ pub fn start() {
     if is_active() {
         return;
     }
-    let Some(shot) = capture::capture() else {
+    let cfg = config::get();
+    let Some(shot) = capture::capture(cfg.dim) else {
         error_box(null_mut(), "Couldn't capture the screen.");
         return;
     };
@@ -269,6 +221,12 @@ pub fn start() {
                 scale,
                 ui_font,
                 icon_font,
+                accent: cfg.accent,
+                show_hint: cfg.show_hint,
+                pen: false,
+                pen_color: cfg.pen_color,
+                pen_width: cfg.pen_width,
+                ink: None,
             })
         });
 
@@ -306,17 +264,6 @@ unsafe fn force_foreground(hwnd: HWND) {
     if attached {
         AttachThreadInput(me, fg_thread, 0);
     }
-}
-
-unsafe fn make_font(face: &str, px: i32, weight: i32) -> HFONT {
-    let mut lf: LOGFONTW = zeroed();
-    lf.lfHeight = -px;
-    lf.lfWeight = weight;
-    lf.lfQuality = CLEARTYPE_QUALITY as _;
-    for (d, c) in lf.lfFaceName.iter_mut().zip(face.encode_utf16()) {
-        *d = c;
-    }
-    CreateFontIndirectW(&lf)
 }
 
 // ---------------------------------------------------------------------------
@@ -379,8 +326,9 @@ impl Overlay {
         (R::new(x, y, x + lw, y + lh), text)
     }
 
-    fn toolbar(&self) -> Option<(R, [(Tool, R); 3])> {
-        if !matches!(self.drag, Drag::Idle) {
+    fn toolbar(&self) -> Option<(R, [(Tool, R); Tool::ALL.len()])> {
+        // Stays up while drawing, so it doesn't flicker with every stroke.
+        if !matches!(self.drag, Drag::Idle | Drag::Draw) {
             return None;
         }
         let s = self.active_sel()?;
@@ -388,7 +336,8 @@ impl Overlay {
         let pad = self.px(4.0);
         let gap = self.px(2.0);
         let margin = self.px(8.0);
-        let tw = pad * 2 + btn * 3 + gap * 2;
+        let count = Tool::ALL.len() as i32;
+        let tw = pad * 2 + btn * count + gap * (count - 1);
         let th = pad * 2 + btn;
 
         let mon = self.monitor_at(POINT { x: (s.l + s.r) / 2, y: s.b - 1 });
@@ -404,10 +353,9 @@ impl Overlay {
         x = x.min(mon.r - tw).max(mon.l);
         y = y.min(mon.b - th).max(mon.t);
 
-        let mut buttons = [(Tool::Save, R::default()); 3];
-        for (i, (tool, r)) in buttons.iter_mut().enumerate() {
+        let mut buttons = Tool::ALL.map(|t| (t, R::default()));
+        for (i, (_, r)) in buttons.iter_mut().enumerate() {
             let bx = x + pad + i as i32 * (btn + gap);
-            *tool = Tool::ALL[i];
             *r = R::new(bx, y + pad, bx + btn, y + pad + btn);
         }
         Some((R::new(x, y, x + tw, y + th), buttons))
@@ -436,10 +384,10 @@ impl Overlay {
     }
 
     fn hint(&self) -> Option<(R, &'static str)> {
-        if self.active_sel().is_some() || !matches!(self.drag, Drag::Idle) {
+        if !self.show_hint || self.active_sel().is_some() || !matches!(self.drag, Drag::Idle) {
             return None;
         }
-        let text = "Drag to select an area   •   Ctrl+C copies the whole screen   •   Esc to cancel";
+        let text = "Drag to select an area   •   Esc to cancel";
         let (lw, lh) = self.pill_size(text);
         let mon = self.monitor_at(self.mouse);
         let x = (mon.l + mon.r) / 2 - lw / 2;
@@ -507,9 +455,13 @@ impl Overlay {
             Drag::Create { .. } => IDC_CROSS,
             Drag::Move { .. } => IDC_SIZEALL,
             Drag::Resize { grip, .. } => grip_cursor(grip),
+            Drag::Draw => IDC_CROSS,
             Drag::Idle => {
                 if self.tool_at(p).is_some() {
                     IDC_HAND
+                } else if self.pen {
+                    let on_paper = self.active_sel().is_some_and(|s| s.contains(p));
+                    if on_paper { IDC_CROSS } else { IDC_ARROW }
                 } else if let Some(g) = self.grip_at(p) {
                     grip_cursor(g)
                 } else if self.active_sel().is_some_and(|s| s.contains(p)) {
@@ -528,6 +480,60 @@ impl Overlay {
 }
 
 // ---------------------------------------------------------------------------
+// Pen
+// ---------------------------------------------------------------------------
+
+impl Overlay {
+    /// Run `f` on the ink and the screenshot's pixels, then repaint what it touched.
+    fn draw_ink(&mut self, f: impl FnOnce(&mut Ink, &mut [u32]) -> Option<Area>) {
+        let Some(ink) = self.ink.as_mut() else { return };
+        unsafe {
+            GdiFlush(); // GDI may still be reading the bitmap we're about to change
+        }
+        if let Some((l, t, r, b)) = f(ink, self.shot.bright.pixels_mut()) {
+            unsafe {
+                InvalidateRect(self.hwnd, &R::new(l, t, r, b).win(), 0);
+            }
+        }
+    }
+
+    fn start_stroke(&mut self, p: POINT) {
+        if self.ink.is_none() {
+            let c = self.pen_color; // COLORREF is 0x00BBGGRR, pixels are 0x00RRGGBB
+            let color = (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16) & 0xFF;
+            let width = self.pen_width as f32 * self.scale;
+            let shot = &self.shot;
+            self.ink = Some(Ink::new(shot.bright.pixels(), shot.w, shot.h, color, width));
+        }
+        self.draw_ink(|ink, px| Some(ink.begin(px, p.x, p.y)));
+    }
+
+    fn undo_stroke(&mut self) {
+        self.draw_ink(|ink, px| ink.undo(px));
+    }
+
+    fn set_pen(&mut self, on: bool) {
+        let before = self.visual_bounds();
+        self.pen = on;
+        self.invalidate(before);
+    }
+
+    /// Drop the selection together with what was drawn on it.
+    fn clear_selection(&mut self) {
+        let before = self.visual_bounds();
+        self.sel = None;
+        self.pen = false;
+        if let Some(ink) = self.ink.take() {
+            unsafe {
+                GdiFlush();
+            }
+            ink.restore(self.shot.bright.pixels_mut());
+        }
+        self.invalidate(before);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Input
 // ---------------------------------------------------------------------------
 
@@ -536,17 +542,31 @@ impl Overlay {
         self.mouse = p;
         if let Some(tool) = self.tool_at(p) {
             return match tool {
+                Tool::Pen => {
+                    self.set_pen(!self.pen);
+                    Action::None
+                }
+                Tool::Record => Action::Record,
                 Tool::Save => Action::Save,
                 Tool::Copy => Action::Copy,
                 Tool::Close => Action::Close,
             };
+        }
+        if self.pen {
+            // Only draw on the selection; a stray click outside must not lose it.
+            if !self.active_sel().is_some_and(|s| s.contains(p)) {
+                return Action::None;
+            }
+            self.drag = Drag::Draw;
+            self.start_stroke(p);
+            return Action::CaptureMouse;
         }
         let before = self.visual_bounds();
         self.drag = match (self.active_sel(), self.grip_at(p)) {
             (Some(orig), Some(grip)) => Drag::Resize { grip, start: p, orig },
             (Some(orig), None) if orig.contains(p) => Drag::Move { start: p, orig },
             _ => {
-                self.sel = None;
+                self.clear_selection();
                 Drag::Create { anchor: p }
             }
         };
@@ -556,6 +576,13 @@ impl Overlay {
     }
 
     fn on_mouse_move(&mut self, p: POINT) {
+        if matches!(self.drag, Drag::Draw) {
+            if (p.x, p.y) != (self.mouse.x, self.mouse.y) {
+                self.mouse = p;
+                self.draw_ink(|ink, px| Some(ink.extend(px, p.x, p.y)));
+            }
+            return;
+        }
         let before = self.visual_bounds();
         let (old_sel, old_hover) = (self.sel, self.hover);
         self.mouse = p;
@@ -579,6 +606,7 @@ impl Overlay {
                 self.sel = Some(r.normalized().clamp_to(&self.bounds));
             }
             Drag::Idle => self.hover = self.tool_at(p),
+            Drag::Draw => {} // handled above
         }
         // The hint follows the mouse between monitors, so always check it.
         if self.sel != old_sel || self.hover != old_hover || self.hint().is_some() {
@@ -590,6 +618,7 @@ impl Overlay {
         if matches!(self.drag, Drag::Idle) {
             return Action::None;
         }
+        self.finish_stroke();
         let before = self.visual_bounds();
         if matches!(self.drag, Drag::Create { .. }) && self.sel.is_some_and(|s| s.w() <= 2 && s.h() <= 2) {
             self.sel = None; // a click, not a drag
@@ -601,8 +630,15 @@ impl Overlay {
         Action::ReleaseMouse
     }
 
+    fn finish_stroke(&mut self) {
+        if matches!(self.drag, Drag::Draw) {
+            self.draw_ink(|ink, px| Some(ink.end(px)));
+        }
+    }
+
     fn cancel_drag(&mut self) {
         if !matches!(self.drag, Drag::Idle) {
+            self.finish_stroke();
             let before = self.visual_bounds();
             self.drag = Drag::Idle;
             self.invalidate(before);
@@ -628,6 +664,15 @@ impl Overlay {
         match vk {
             VK_ESCAPE => Action::Close,
             VK_RETURN if has_sel => Action::Copy,
+            k if !ctrl && k == b'P' as u16 && has_sel && matches!(self.drag, Drag::Idle) => {
+                self.set_pen(!self.pen);
+                Action::None
+            }
+            k if !ctrl && k == b'R' as u16 && has_sel && matches!(self.drag, Drag::Idle) => Action::Record,
+            k if ctrl && k == b'Z' as u16 && matches!(self.drag, Drag::Idle) => {
+                self.undo_stroke();
+                Action::None
+            }
             k if ctrl && (k == b'C' as u16 || k == b'S' as u16) && matches!(self.drag, Drag::Idle) => {
                 // Nothing selected yet: take the whole screen the cursor is on.
                 if !has_sel {
@@ -675,13 +720,29 @@ unsafe fn run(hwnd: HWND, action: Action) {
                 error_box(null_mut(), &e);
             }
         }
+        Action::Record => {
+            let Some(area) = with(|o| o.active_sel().map(|s| s.offset(o.shot.x, o.shot.y))).flatten() else { return };
+            close();
+            record::start(area);
+        }
         Action::Save => {
             let Some(img) = with(|o| o.crop()).flatten() else { return };
-            // The overlay stays up behind the dialog; cancelling returns to it.
-            match output::save_with_dialog(hwnd, &img) {
-                Ok(true) => close(),
-                Ok(false) => {}
-                Err(e) => error_box(hwnd, &e),
+            let cfg = config::get();
+            if cfg.ask_where_to_save {
+                // The overlay stays up behind the dialog; cancelling returns to it.
+                match output::save_with_dialog(hwnd, &img, &cfg) {
+                    Ok(true) => close(),
+                    Ok(false) => {}
+                    Err(e) => error_box(hwnd, &e),
+                }
+            } else {
+                match output::save_directly(&img, &cfg) {
+                    Ok(path) => {
+                        close();
+                        crate::notify("Screenshot saved", &path.display().to_string());
+                    }
+                    Err(e) => error_box(hwnd, &e),
+                }
             }
         }
     }
@@ -728,8 +789,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         }
         WM_LBUTTONDBLCLK => {
             let p = lparam_point(lp);
-            let inside = with(|o| o.active_sel().is_some_and(|s| s.contains(p))).unwrap_or(false);
-            if inside {
+            // Fast strokes and toolbar clicks arrive as double clicks too.
+            let copy = with(|o| !o.pen && o.tool_at(p).is_none() && o.active_sel().is_some_and(|s| s.contains(p)));
+            if copy == Some(true) {
                 run(hwnd, Action::Copy);
             } else {
                 // Treat as a normal press so a quick re-click still starts a selection.
@@ -739,16 +801,24 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             return 0;
         }
         WM_RBUTTONUP => {
-            // Right click: drop the selection, or leave if there is none.
-            let had_sel = with(|o| {
-                let had = o.active_sel().is_some() && matches!(o.drag, Drag::Idle);
-                if had {
-                    o.set_sel(None);
+            // Right click steps back: put the pen down, then drop the
+            // selection, then leave.
+            let handled = with(|o| {
+                if matches!(o.drag, Drag::Draw) {
+                    return true; // a slip of the finger while drawing
                 }
-                had
+                let idle = matches!(o.drag, Drag::Idle);
+                if idle && o.pen {
+                    o.set_pen(false);
+                } else if idle && o.active_sel().is_some() {
+                    o.clear_selection();
+                } else {
+                    return false;
+                }
+                true
             })
             .unwrap_or(false);
-            if !had_sel {
+            if !handled {
                 run(hwnd, Action::Close);
             }
             return 0;
@@ -787,34 +857,6 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
 // Painting
 // ---------------------------------------------------------------------------
 
-unsafe fn fill_round(hdc: HDC, r: R, radius: i32, fill: u32, border: u32) {
-    let brush = CreateSolidBrush(fill);
-    let pen = CreatePen(PS_SOLID, 1, border);
-    let ob = SelectObject(hdc, brush);
-    let op = SelectObject(hdc, pen);
-    RoundRect(hdc, r.l, r.t, r.r, r.b, radius, radius);
-    SelectObject(hdc, ob);
-    SelectObject(hdc, op);
-    DeleteObject(brush);
-    DeleteObject(pen);
-}
-
-unsafe fn fill_rect(hdc: HDC, r: R, color: u32) {
-    let brush = CreateSolidBrush(color);
-    FillRect(hdc, &r.win(), brush);
-    DeleteObject(brush);
-}
-
-unsafe fn draw_text(hdc: HDC, font: HFONT, text: &str, r: R, color: u32) {
-    let mut w: Vec<u16> = text.encode_utf16().collect();
-    let mut rc = r.win();
-    let old = SelectObject(hdc, font);
-    SetBkMode(hdc, TRANSPARENT as _);
-    SetTextColor(hdc, color);
-    DrawTextW(hdc, w.as_mut_ptr(), w.len() as i32, &mut rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-    SelectObject(hdc, old);
-}
-
 impl Overlay {
     unsafe fn paint(&mut self) {
         let mut ps: PAINTSTRUCT = zeroed();
@@ -845,7 +887,7 @@ impl Overlay {
 
     unsafe fn draw_selection(&self, hdc: HDC, s: R) {
         // Border just outside the selection, so it never hides captured pixels.
-        let pen = CreatePen(PS_SOLID, 1, ACCENT);
+        let pen = CreatePen(PS_SOLID, 1, self.accent);
         let op = SelectObject(hdc, pen);
         let ob = SelectObject(hdc, GetStockObject(NULL_BRUSH));
         Rectangle(hdc, s.l - 1, s.t - 1, s.r + 1, s.b + 1);
@@ -853,7 +895,34 @@ impl Overlay {
         SelectObject(hdc, ob);
         DeleteObject(pen);
 
-        // Resize grips.
+        if !self.pen {
+            self.draw_grips(hdc, s);
+        }
+
+        let (lr, text) = self.size_label(s);
+        self.draw_pill(hdc, lr, &text);
+
+        if let Some((bar, buttons)) = self.toolbar() {
+            fill_round(hdc, bar, self.px(10.0), PANEL, PANEL_BORDER);
+            for (tool, r) in buttons {
+                let bg = match tool {
+                    Tool::Pen if self.pen => Some(self.accent),
+                    Tool::Close if self.hover == Some(tool) => Some(DANGER),
+                    _ if self.hover == Some(tool) => Some(PANEL_HOVER),
+                    _ => None,
+                };
+                if let Some(bg) = bg {
+                    fill_round(hdc, r, self.px(6.0), bg, bg);
+                }
+                draw_text(hdc, self.icon_font, tool.glyph(), r, TEXT);
+            }
+            if let Some((tr, text)) = self.tooltip() {
+                self.draw_pill(hdc, tr, text);
+            }
+        }
+    }
+
+    unsafe fn draw_grips(&self, hdc: HDC, s: R) {
         let hs = self.px(7.0) | 1;
         let half = hs / 2;
         let (cx, cy) = ((s.l + s.r) / 2, (s.t + s.b) / 2);
@@ -866,25 +935,8 @@ impl Overlay {
         }
         for (x, y) in points {
             let g = R::new(x - half - 1, y - half - 1, x + half + 1, y + half + 1);
-            fill_rect(hdc, g, ACCENT);
+            fill_rect(hdc, g, self.accent);
             fill_rect(hdc, g.inflate(-1), WHITE);
-        }
-
-        let (lr, text) = self.size_label(s);
-        self.draw_pill(hdc, lr, &text);
-
-        if let Some((bar, buttons)) = self.toolbar() {
-            fill_round(hdc, bar, self.px(10.0), PANEL, PANEL_BORDER);
-            for (tool, r) in buttons {
-                if self.hover == Some(tool) {
-                    let bg = if tool == Tool::Close { DANGER } else { PANEL_HOVER };
-                    fill_round(hdc, r, self.px(6.0), bg, bg);
-                }
-                draw_text(hdc, self.icon_font, tool.glyph(), r, TEXT);
-            }
-            if let Some((tr, text)) = self.tooltip() {
-                self.draw_pill(hdc, tr, text);
-            }
         }
     }
 }

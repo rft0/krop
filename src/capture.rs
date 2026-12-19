@@ -103,8 +103,8 @@ impl Screenshot {
     }
 }
 
-/// Capture every monitor at once.
-pub fn capture() -> Option<Screenshot> {
+/// Capture every monitor at once. `dim` is how much darker the backdrop gets, in percent.
+pub fn capture(dim_percent: u32) -> Option<Screenshot> {
     unsafe {
         let x = GetSystemMetrics(SM_XVIRTUALSCREEN);
         let y = GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -127,8 +127,12 @@ pub fn capture() -> Option<Screenshot> {
         GdiFlush();
 
         let mut dim = Dib::new(w, h)?;
+        // Scale red+blue and green separately, in 8.8 fixed point.
+        let keep = (100 - dim_percent.min(100)) * 256 / 100;
         for (d, s) in dim.pixels_mut().iter_mut().zip(bright.pixels()) {
-            *d = (s >> 1) & 0x007F_7F7F; // 50% darker
+            let rb = (((s & 0x00FF_00FF) * keep) >> 8) & 0x00FF_00FF;
+            let g = (((s & 0x0000_FF00) * keep) >> 8) & 0x0000_FF00;
+            *d = rb | g;
         }
 
         Some(Screenshot { x, y, w, h, bright, dim })

@@ -1,6 +1,8 @@
+use std::ffi::CStr;
 use std::ptr::null_mut;
 
 use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST,
 };
@@ -57,4 +59,18 @@ fn message_box(owner: HWND, text: &str, icon: u32) {
             MB_OK | icon | MB_TOPMOST | MB_SETFOREGROUND,
         );
     }
+}
+
+/// Find a function in a Windows DLL that may not exist or shouldn't be loaded
+/// until it's needed. The DLL stays loaded.
+///
+/// # Safety
+/// `F` must be a function pointer with the function's real signature.
+pub unsafe fn load<F: Copy>(dll: &str, function: &CStr) -> Option<F> {
+    const { assert!(size_of::<F>() == size_of::<usize>()) };
+    let library = LoadLibraryExW(wide(dll).as_ptr(), null_mut(), LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if library.is_null() {
+        return None;
+    }
+    GetProcAddress(library, function.as_ptr() as *const u8).map(|f| std::mem::transmute_copy(&f))
 }

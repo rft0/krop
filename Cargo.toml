@@ -7,19 +7,41 @@ license = "MIT"
 
 [dependencies]
 png = "0.17"
+serde = { version = "1", features = ["derive"] }
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+
+# COM interfaces for recording: screen duplication, sound and the MP4 encoder.
+[dependencies.windows]
+version = "0.61"
+features = [
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+]
 
 [dependencies.windows-sys]
 version = "0.59"
 features = [
     "Win32_Foundation",
+    "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_System_Com",
     "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Ole",
+    "Win32_System_Performance",
+    "Win32_System_Power",
     "Win32_System_Registry",
     "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_UI_Controls_Dialogs",
@@ -31,6 +53,8 @@ features = [
 
 [build-dependencies]
 embed-manifest = "1.5"
+png = "0.17"
+winresource = { version = "0.1", default-features = false }
 
 [profile.release]
 opt-level = 3
