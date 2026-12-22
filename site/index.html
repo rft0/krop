@@ -3,16 +3,80 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Krop: screenshots and screen recordings for Windows</title>
-	<meta name="description" content="Press a key, drag, done. Krop takes screenshots and records your screen on Windows 10 and 11. Free, open source and about 800 KB.">
+	<title>Krop: free screenshot and screen recording app for Windows</title>
+	<meta name="description" content="Press a key, drag, done. Krop takes screenshots and records your screen on Windows 10 and 11. Free, open source, about 800 KB, and nothing is uploaded.">
 	<meta name="theme-color" content="#131315">
-	<meta property="og:title" content="Krop">
-	<meta property="og:description" content="Press a key, drag, done. Screenshots and screen recordings for Windows.">
+	<meta name="robots" content="max-image-preview:large">
+	<link rel="canonical" href="https://krop.rafet.dev/">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="Krop">
+	<meta property="og:url" content="https://krop.rafet.dev/">
+	<meta property="og:title" content="Krop: free screenshot and screen recording app for Windows">
+	<meta property="og:description" content="Press a key, drag, done. Krop takes screenshots and records your screen on Windows 10 and 11. Free, open source, about 800 KB, and nothing is uploaded.">
+	<meta property="og:image" content="https://krop.rafet.dev/share.jpg">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta property="og:image:alt" content="Krop: press a key, drag, done. Screenshots and screen recordings for Windows.">
+	<meta name="twitter:card" content="summary_large_image">
+	<link rel="icon" href="favicon.ico" sizes="32x32">
 	<link rel="icon" href="icon.svg" type="image/svg+xml">
+	<link rel="apple-touch-icon" href="apple-touch-icon.png">
+	<link rel="alternate" type="text/plain" href="llms.txt" title="Summary for language models">
+	<link rel="preload" as="image" href="background.webp" media="(min-width: 40.01rem)" fetchpriority="high">
+	<link rel="preload" as="image" href="background-small.webp" media="(max-width: 40rem)" fetchpriority="high">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..600&family=Literata:opsz,wght@7..72,500..600&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="style.css">
+	<script type="application/ld+json">
+	{
+		"@context": "https://schema.org",
+		"@graph": [
+			{
+				"@type": "WebSite",
+				"@id": "https://krop.rafet.dev/#website",
+				"name": "Krop",
+				"url": "https://krop.rafet.dev/",
+				"inLanguage": "en"
+			},
+			{
+				"@type": "SoftwareApplication",
+				"@id": "https://krop.rafet.dev/#app",
+				"name": "Krop",
+				"url": "https://krop.rafet.dev/",
+				"description": "Screenshot and screen recording tool for Windows. Press a key, drag over part of the screen, then draw on it, copy it, save it or record it as a video.",
+				"applicationCategory": "UtilitiesApplication",
+				"operatingSystem": "Windows 10, Windows 11",
+				"offers": {
+					"@type": "Offer",
+					"price": "0",
+					"priceCurrency": "USD"
+				},
+				"downloadUrl": "https://github.com/rft0/krop/releases/latest/download/krop.exe",
+				"releaseNotes": "https://github.com/rft0/krop/releases",
+				"license": "https://opensource.org/license/mit",
+				"image": "https://krop.rafet.dev/share.jpg",
+				"screenshot": [
+					"https://krop.rafet.dev/capture.webp",
+					"https://krop.rafet.dev/record.webp"
+				],
+				"featureList": [
+					"Screenshots of any part of the screen",
+					"Pen for drawing on screenshots",
+					"Screen recording to MP4 with sound",
+					"Works across several monitors",
+					"No uploads"
+				],
+				"sameAs": "https://github.com/rft0/krop",
+				"author": {
+					"@type": "Person",
+					"name": "rft0",
+					"url": "https://github.com/rft0"
+				}
+			}
+		]
+	}
+	</script>
 </head>
 <body>
 
@@ -115,6 +179,14 @@
 		<details>
 			<summary>Does Krop upload my screenshots?</summary>
 			<p>No. There is no network code in Krop. Screenshots and recordings go to your clipboard and your own folders.</p>
+		</details>
+		<details>
+			<summary>Is Krop an alternative to Lightshot?</summary>
+			<p>Yes, it works in a similar way: press a key, drag over part of the screen, then draw on it, copy it or save it. Krop also records the area as a video with sound. It never uploads anything, so there are no share links.</p>
+		</details>
+		<details>
+			<summary>The key does nothing over some apps</summary>
+			<p>Those apps run as administrator, like Task Manager, and Windows hides key presses in them from normal apps. Right-click the tray icon and turn on Run as administrator. Windows asks for permission once.</p>
 		</details>
 		<details>
 			<summary>The Windows Snipping Tool opens instead</summary>

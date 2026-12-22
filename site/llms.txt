@@ -1,0 +1,39 @@
+# Krop
+
+> Krop is a free, open source screenshot and screen recording tool for Windows 10 and 11. It is a single .exe of about 800 KB, uses about 1 MB of memory while it waits in the system tray, and never uploads anything.
+
+How it works: press PrtSc and the screen freezes. Drag over the part you want, draw on it with the pen if you like, then copy it, save it as a PNG, or record the area as an MP4 video with sound.
+
+- Price: free, MIT license
+- Systems: Windows 10 and 11. There is no macOS or Linux version.
+- Install: download krop.exe and run it. There is no installer. The app isn't signed, so Windows may show a warning the first time.
+- Privacy: there is no network code in the app. Screenshots and recordings go to the clipboard and the user's own folders.
+- Recording: MP4 (H.264) with the sound the PC plays, the microphone, both or neither
+- Screens: works across several monitors, including ones with different scaling
+- Settings: one text file with the hotkey, colours, file names, save folder and video quality
+- Similar tools: Lightshot, ShareX and the Windows Snipping Tool. Like Lightshot, it is built around one key and a drag. Unlike Lightshot, it has no upload or share links, and it records video.
+- Written in Rust
+
+## Shortcuts
+
+- PrtSc: start a capture, or stop a recording. The key can be changed.
+- Ctrl+C, Enter or double-click: copy the selection
+- Ctrl+S: save the selection as a PNG
+- R: record the selection as a video
+- P: pick up the pen, or put it down
+- Ctrl+Z: undo the last pen stroke
+- Ctrl+A: select the whole monitor
+- Arrow keys: move the selection by 1 pixel, or by 10 with Shift
+- Esc: close
+
+## Links
+
+- [Website](https://krop.rafet.dev/): what Krop does, with short clips
+- [Download krop.exe](https://github.com/rft0/krop/releases/latest/download/krop.exe): always the latest version
+- [README](https://raw.githubusercontent.com/rft0/krop/main/README.md): every setting, recording details and help with problems
+- [Source code](https://github.com/rft0/krop): the full code on GitHub
+- [Releases](https://github.com/rft0/krop/releases): what changed in each version
+
+## Optional
+
+- [Issues](https://github.com/rft0/krop/issues): bug reports and ideas

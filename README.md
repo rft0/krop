@@ -8,7 +8,7 @@
 
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0E8F72) ![Written in Rust](https://img.shields.io/badge/Rust-2021-0E8F72?logo=rust&logoColor=white) [![Latest release](https://img.shields.io/github/v/release/rft0/krop?color=0E8F72&label=release)](https://github.com/rft0/krop/releases/latest) [![MIT license](https://img.shields.io/badge/license-MIT-0E8F72)](LICENSE)
 
-[Install](#install) · [Shortcuts](#shortcuts) · [Recording](#recording) · [Settings](#settings) · [How it works](#how-it-works)
+[Website](https://krop.rafet.dev) · [Install](#install) · [Shortcuts](#shortcuts) · [Recording](#recording) · [Settings](#settings) · [How it works](#how-it-works)
 
 <img src="assets/capture.gif" width="860" alt="Pressing PrtSc, dragging a selection, circling part of it and adding an arrow in red pen, and copying the result with Ctrl+C">
 
