@@ -10,7 +10,7 @@
 
 [Install](#install) · [Shortcuts](#shortcuts) · [Recording](#recording) · [Settings](#settings) · [How it works](#how-it-works)
 
-<img src="assets/capture.gif" width="860" alt="Pressing PrtSc over a mountain scene, dragging a selection, circling a hot-air balloon in red pen, and copying the result with Ctrl+C">
+<img src="assets/capture.gif" width="860" alt="Pressing PrtSc, dragging a selection, circling part of it and adding an arrow in red pen, and copying the result with Ctrl+C">
 
 </div>
 
@@ -77,7 +77,7 @@ Drag inside the selection to move it, or drag an edge or corner to resize it. Wh
 ## Recording
 
 <div align="center">
-<img src="assets/record.gif" width="860" alt="Selecting an area with a drifting hot-air balloon, clicking the camera button, and stopping the recording from the small bar below the area">
+<img src="assets/record.gif" width="860" alt="Selecting an area, clicking the camera button, and stopping the recording from the small bar below the area">
 </div>
 
 Select an area and press <kbd>R</kbd>, or click the camera in the toolbar. A red border marks the area, and a small bar shows the time.

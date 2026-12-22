@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Krop: screenshots and screen recordings for Windows</title>
+	<meta name="description" content="Press a key, drag, done. Krop takes screenshots and records your screen on Windows 10 and 11. Free, open source and about 800 KB.">
+	<meta name="theme-color" content="#131315">
+	<meta property="og:title" content="Krop">
+	<meta property="og:description" content="Press a key, drag, done. Screenshots and screen recordings for Windows.">
+	<link rel="icon" href="icon.svg" type="image/svg+xml">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..600&family=Literata:opsz,wght@7..72,500..600&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="hero">
+	<header class="wrap">
+		<a class="name" href="#top" id="top"><img src="icon.svg" alt="" width="30" height="30">Krop</a>
+		<nav aria-label="Main">
+			<a href="#install">Install</a>
+			<a href="#shortcuts">Shortcuts</a>
+			<a href="#questions">Questions</a>
+			<a class="github" href="https://github.com/rft0/krop" aria-label="Krop on GitHub">
+				<svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+				<span class="tip" aria-hidden="true">GitHub</span>
+			</a>
+		</nav>
+	</header>
+
+	<main class="wrap opening">
+		<div class="pitch">
+			<h1>Press a key, drag, done.</h1>
+			<p>Krop takes screenshots and records your screen on Windows, in one app of about 800&nbsp;KB.</p>
+			<a class="button" href="https://github.com/rft0/krop/releases/latest/download/krop.exe">Download Krop</a>
+			<p class="small">Free and open source, for Windows 10 and 11. Windows may show a warning the first time. <a href="#install">Here is why</a>.</p>
+		</div>
+
+		<!-- Krop's selection. The box can be resized by its corner, with CSS alone. -->
+		<div class="screen" aria-hidden="true">
+			<div class="selection">
+				<div class="area"></div>
+				<span class="pill">Drag the corner</span>
+				<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+				<div class="toolbar">
+					<svg viewBox="0 0 24 24"><path d="M21.2 6.8a2.800 2.800 0 0 0-4-4L3.800 16.200a2 2 0 0 0-.5.8L2 21.400a.5.5 0 0 0 .6.6l4.400-1.300a2 2 0 0 0 .8-.5zM15 5l4 4"/></svg>
+					<svg viewBox="0 0 24 24"><path d="m16 13 5.200 3.500a.5.5 0 0 0 .8-.4V7.900a.5.5 0 0 0-.8-.4L16 10.500"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg>
+					<svg viewBox="0 0 24 24"><path d="M15.200 3a2 2 0 0 1 1.400.6l3.800 3.800a2 2 0 0 1 .6 1.400V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/></svg>
+					<svg viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></svg>
+					<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+				</div>
+			</div>
+		</div>
+	</main>
+</div>
+
+<section class="wrap" id="screenshots">
+	<div class="intro">
+		<h2>Take the part you want</h2>
+		<p>Press <kbd>PrtSc</kbd> and the screen freezes. Drag over what you need, draw on it with the pen, then copy it with <kbd>Ctrl</kbd> <kbd>C</kbd> or save it with <kbd>Ctrl</kbd> <kbd>S</kbd>. It works across all your monitors.</p>
+	</div>
+	<video class="clip" src="capture.mp4" poster="capture.webp" width="1920" height="1080" autoplay muted loop playsinline controls aria-label="Pressing PrtSc, dragging a selection, circling part of it with the pen and copying it"></video>
+	<img class="clip still" src="capture.webp" width="1920" height="1080" loading="lazy" alt="A selection with a red circle and arrow drawn on it, and Krop's toolbar below">
+</section>
+
+<section class="wrap" id="recording">
+	<div class="intro">
+		<h2>Or record it</h2>
+		<p>Press <kbd>R</kbd> instead and Krop films the area, with the sound your PC plays. When you stop, the MP4 is saved and already copied, so you can paste it straight into a chat. To record your voice as well, turn on the microphone in the settings.</p>
+	</div>
+	<video class="clip" src="record.mp4" poster="record.webp" width="1920" height="1080" autoplay muted loop playsinline controls aria-label="Selecting an area, clicking the camera button and stopping the recording"></video>
+	<img class="clip still" src="record.webp" width="1920" height="1080" loading="lazy" alt="A recording in progress: a red border around the area and a small bar with the time and a Stop button">
+</section>
+
+<section class="wrap split" id="install">
+	<h2>Install it</h2>
+	<div class="install">
+		<ol>
+			<li><a href="https://github.com/rft0/krop/releases/latest/download/krop.exe">Download krop.exe</a> and put it wherever you like. There is no installer.</li>
+			<li>Run it. If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>.</li>
+			<li>Krop now waits in the system tray and uses about 1&nbsp;MB of memory. Right-click its icon and choose <b>Start with Windows</b> to keep it there.</li>
+		</ol>
+		<img src="menu.png" width="294" height="198" loading="lazy" alt="Krop's tray menu: Capture area, Start with Windows, Settings, Restart and Exit">
+		<div class="why">
+			<h3>Why Windows warns you</h3>
+			<p>Windows does this for apps that aren't signed with a certificate, and Krop isn't. You don't have to take our word for what it does: the <a href="https://github.com/rft0/krop">source code is on GitHub</a>, and you can build it yourself.</p>
+		</div>
+	</div>
+</section>
+
+<section class="wrap split" id="shortcuts">
+	<h2>Shortcuts</h2>
+	<dl>
+		<div><dt><kbd>PrtSc</kbd></dt><dd>Start a capture, or stop a recording</dd></div>
+		<div><dt><kbd>Ctrl</kbd> <kbd>C</kbd></dt><dd>Copy the selection. <kbd>Enter</kbd> and a double-click do the same.</dd></div>
+		<div><dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Save the selection as a PNG</dd></div>
+		<div><dt><kbd>R</kbd></dt><dd>Record the selection as a video</dd></div>
+		<div><dt><kbd>P</kbd></dt><dd>Pick up the pen, or put it down</dd></div>
+		<div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo the last pen stroke</dd></div>
+		<div><dt><kbd>Ctrl</kbd> <kbd>A</kbd></dt><dd>Select the whole monitor</dd></div>
+		<div><dt>Arrow keys</dt><dd>Move the selection by 1 pixel, or by 10 with <kbd>Shift</kbd></dd></div>
+		<div><dt><kbd>Esc</kbd></dt><dd>Close</dd></div>
+	</dl>
+</section>
+
+<section class="wrap split" id="questions">
+	<h2>Questions</h2>
+	<div>
+		<details>
+			<summary>Can I change the key and the colours?</summary>
+			<p>Yes. Right-click the tray icon and choose Settings. That opens one text file with the hotkey, colours, file names, save folder and video quality. Changes apply as soon as you save it. <a href="https://github.com/rft0/krop#settings">See every setting</a>.</p>
+		</details>
+		<details>
+			<summary>Does Krop upload my screenshots?</summary>
+			<p>No. There is no network code in Krop. Screenshots and recordings go to your clipboard and your own folders.</p>
+		</details>
+		<details>
+			<summary>The Windows Snipping Tool opens instead</summary>
+			<p>In Windows, go to Settings, Accessibility, Keyboard and turn off "Use the Print screen key to open screen capture". Or pick another key in Krop's settings.</p>
+		</details>
+		<details>
+			<summary>Recording doesn't work</summary>
+			<p>"N" editions of Windows come without a video encoder. Install Microsoft's free Media Feature Pack. Areas larger than 4096 × 2304 pixels may also be too big, and protected video such as Netflix usually records as black.</p>
+		</details>
+		<details>
+			<summary>I found a bug or have an idea</summary>
+			<p><a href="https://github.com/rft0/krop/issues">Open an issue on GitHub</a>.</p>
+		</details>
+	</div>
+</section>
+
+</body>
+</html>

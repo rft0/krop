@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64" role="img" aria-label="Krop">
+  <rect width="64" height="64" rx="15" fill="#0E8F72"/>
+  <path d="M21 9V43H55M9 21H43V55" fill="none" stroke="#fff" stroke-width="7.5"/>
+</svg>
