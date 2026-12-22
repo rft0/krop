@@ -6,6 +6,7 @@
 
 #![windows_subsystem = "windows"]
 
+mod admin;
 mod autostart;
 mod capture;
 mod config;
@@ -25,13 +26,14 @@ mod util;
 use std::ffi::c_void;
 use std::mem::{size_of, zeroed};
 use std::ptr::{null, null_mut};
-use std::sync::atomic::{AtomicPtr, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows_sys::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
@@ -45,8 +47,10 @@ use util::{copy_wstr, wide};
 const WM_APP_CAPTURE: u32 = WM_APP + 1;
 const WM_APP_TRAY: u32 = WM_APP + 2;
 const WM_APP_CONFIG: u32 = WM_APP + 3;
+const WM_APP_ADMIN_READY: u32 = WM_APP + 4;
 const TRAY_ID: u32 = 1;
 const TIMER_DELAYED_CAPTURE: usize = 1;
+const TIMER_ADMIN_HINT: usize = 2;
 const HOTKEY_ID: i32 = 1;
 const VK_UNASSIGNED: u8 = 0xE8;
 
@@ -55,6 +59,7 @@ const CMD_AUTOSTART: usize = 101;
 const CMD_EXIT: usize = 102;
 const CMD_SETTINGS: usize = 103;
 const CMD_RESTART: usize = 104;
+const CMD_ADMIN: usize = 105;
 
 /// Passed to the new copy on restart: wait for the old one to finish closing.
 const RESTART_FLAG: &str = "--restart";
@@ -69,6 +74,8 @@ static SWALLOWED_VK: AtomicU32 = AtomicU32::new(0);
 /// When that press happened, or last repeated because the key is held.
 static SWALLOWED_AT: AtomicU32 = AtomicU32::new(0);
 static HOOK: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
+/// The latest notification is the hint about admin apps, so a click means yes.
+static ADMIN_HINT_OPEN: AtomicBool = AtomicBool::new(false);
 
 pub fn main_hwnd() -> HWND {
     MAIN_HWND.load(Ordering::Relaxed)
@@ -80,10 +87,28 @@ fn main() {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         CoInitializeEx(null(), COINIT_APARTMENTTHREADED as _);
 
-        let restarted = std::env::args().any(|a| a == RESTART_FLAG);
-        if !claim_single_instance(if restarted { Duration::from_secs(10) } else { Duration::ZERO }) {
+        let has_flag = |flag: &str| std::env::args().any(|a| a == flag);
+        if has_flag(admin::SETUP_FLAG) {
+            if let Err(e) = admin::install() {
+                util::error_box(null_mut(), &e);
+                std::process::exit(1);
+            }
+            return;
+        }
+
+        let from_task = has_flag(admin::TASK_FLAG);
+        let takes_over = from_task || has_flag(RESTART_FLAG);
+        if !claim_single_instance(if takes_over { Duration::from_secs(10) } else { Duration::ZERO }) {
             util::info_box(null_mut(), "Krop is already running.\nLook for its icon in the system tray.");
             return;
+        }
+
+        let autostarted = has_flag(autostart::AUTOSTART_FLAG);
+        if !from_task && !admin::is_elevated() && admin::is_enabled() {
+            // Make way for a copy with administrator rights. It waits for us.
+            if admin::launch(if autostarted { autostart::AUTOSTART_FLAG } else { "--start" }).is_ok() {
+                return;
+            }
         }
 
         let hinst = GetModuleHandleW(null());
@@ -110,9 +135,17 @@ fn main() {
         }
         MAIN_HWND.store(hwnd, Ordering::Relaxed);
         TASKBAR_CREATED.store(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()), Ordering::Relaxed);
+        // The taskbar has fewer rights than Krop as administrator, and Windows
+        // would block its messages.
+        for msg in [WM_APP_TRAY, TASKBAR_CREATED.load(Ordering::Relaxed)] {
+            ChangeWindowMessageFilterEx(hwnd, msg, MSGFLT_ALLOW, null_mut());
+        }
 
         config::adopt_old_settings();
         autostart::adopt_old_entry();
+        if from_task && autostart::is_enabled() {
+            autostart::set_enabled(true); // the entry may name the copy we were set up from
+        }
 
         // A problem with the config is reported below, once there is a tray icon.
         let config_error = config::ensure_exists().and_then(|_| config::reload()).err();
@@ -128,13 +161,21 @@ fn main() {
         let hotkey_ok = apply_hotkey(hwnd, cfg.hotkey);
         config::watch(hwnd, WM_APP_CONFIG);
 
-        let autostarted = std::env::args().any(|a| a == autostart::AUTOSTART_FLAG);
         if let Some(e) = config_error {
             notify("Krop is using its default settings", &e);
         } else if !hotkey_ok {
             notify_hotkey_taken(cfg.hotkey);
         } else if !autostarted && cfg.show_startup_message {
             notify("Krop is running", &format!("Press {} to capture a part of the screen.", cfg.hotkey));
+        }
+
+        if !admin::is_elevated() && admin::can_elevate() && !config::admin_hint_shown() {
+            SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, null_mut(),
+                Some(foreground_changed), 0, 0, WINEVENT_OUTOFCONTEXT,
+            );
+            // One may be in front already. Leave the startup message some time.
+            SetTimer(hwnd, TIMER_ADMIN_HINT, 5000, None);
         }
 
         let mut msg: MSG = zeroed();
@@ -155,10 +196,13 @@ unsafe fn claim_single_instance(patience: Duration) -> bool {
     let start = Instant::now();
     loop {
         let mutex = CreateMutexW(null(), 0, name.as_ptr());
-        if GetLastError() != ERROR_ALREADY_EXISTS {
+        // Access is denied if the other copy runs as administrator and we don't.
+        if !matches!(GetLastError(), ERROR_ALREADY_EXISTS | ERROR_ACCESS_DENIED) {
             return true; // left open on purpose, until the process ends
         }
-        CloseHandle(mutex);
+        if !mutex.is_null() {
+            CloseHandle(mutex);
+        }
         if start.elapsed() >= patience {
             return false;
         }
@@ -231,6 +275,30 @@ unsafe extern "system" fn keyboard_hook(code: i32, wparam: WPARAM, lparam: LPARA
     CallNextHookEx(null_mut(), code, wparam, lparam)
 }
 
+/// Another window came to the front. Wait a moment before looking at it, so
+/// that an installer that flashes by doesn't count.
+unsafe extern "system" fn foreground_changed(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _: i32, _: u32, _: u32) {
+    SetTimer(main_hwnd(), TIMER_ADMIN_HINT, 1000, None);
+}
+
+/// The capture key does nothing while an app with administrator rights is in
+/// front. Say so the first time that happens, and offer to fix it.
+unsafe fn admin_hint() {
+    if config::admin_hint_shown()
+        || record::is_active()
+        || overlay::is_active()
+        || !admin::owns_admin_rights(GetForegroundWindow())
+    {
+        return;
+    }
+    notify(
+        &format!("{} doesn't work over this app", config::get().hotkey),
+        "The app runs as administrator. Click here to make Krop work there too.",
+    );
+    ADMIN_HINT_OPEN.store(true, Ordering::Relaxed);
+    config::remember_admin_hint();
+}
+
 unsafe extern "system" fn main_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
         WM_APP_CAPTURE | WM_HOTKEY => {
@@ -262,6 +330,21 @@ unsafe extern "system" fn main_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lpa
             }
             0
         }
+        WM_TIMER if wparam == TIMER_ADMIN_HINT => {
+            KillTimer(hwnd, TIMER_ADMIN_HINT);
+            admin_hint();
+            0
+        }
+        WM_APP_ADMIN_READY => {
+            config::remember_admin_hint(); // they know the option by now
+            match admin::launch(RESTART_FLAG) {
+                Ok(()) => {
+                    DestroyWindow(hwnd);
+                }
+                Err(e) => util::error_box(null_mut(), &e),
+            }
+            0
+        }
         WM_TIMER if wparam == TIMER_DELAYED_CAPTURE => {
             KillTimer(hwnd, TIMER_DELAYED_CAPTURE);
             overlay::start();
@@ -269,6 +352,9 @@ unsafe extern "system" fn main_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lpa
         }
         WM_APP_TRAY => {
             match lparam as u32 {
+                NIN_BALLOONUSERCLICK if ADMIN_HINT_OPEN.swap(false, Ordering::Relaxed) => {
+                    admin::turn_on(hwnd, WM_APP_ADMIN_READY);
+                }
                 WM_LBUTTONUP if record::is_active() => record::stop(),
                 // Small delay so the tray flyout/menu has faded before we freeze the screen.
                 WM_LBUTTONUP => {
@@ -285,6 +371,8 @@ unsafe extern "system" fn main_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lpa
                             util::error_box(null_mut(), "Couldn't change the \"Start with Windows\" setting.");
                         }
                     }
+                    CMD_ADMIN if admin::is_elevated() && admin::is_enabled() => leave_admin(hwnd),
+                    CMD_ADMIN => admin::turn_on(hwnd, WM_APP_ADMIN_READY),
                     CMD_SETTINGS => open_settings(),
                     CMD_RESTART => restart(hwnd),
                     CMD_EXIT => {
@@ -331,14 +419,35 @@ unsafe fn restart(hwnd: HWND) {
     }
 }
 
+/// Stop running as administrator, now and on later starts.
+unsafe fn leave_admin(hwnd: HWND) {
+    if let Err(e) = admin::turn_off() {
+        util::error_box(null_mut(), &e);
+        return;
+    }
+    let started = std::env::current_exe().and_then(|exe| admin::spawn_normal(&exe, RESTART_FLAG));
+    match started {
+        Ok(()) => {
+            DestroyWindow(hwnd);
+        }
+        Err(e) => util::error_box(
+            null_mut(),
+            &format!("Krop will start without administrator rights from now on, but it couldn't restart itself: {e}"),
+        ),
+    }
+}
+
 /// Open the config file in Notepad, creating it first if it was deleted.
 fn open_settings() {
     let result = config::ensure_exists().and_then(|path| {
         let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-        std::process::Command::new(std::path::Path::new(&windows).join(r"System32\notepad.exe"))
-            .arg(&path)
-            .spawn()
-            .map_err(|e| format!("Couldn't open Notepad: {e}\nThe settings are in {}", path.display()))
+        let notepad = std::path::Path::new(&windows).join(r"System32\notepad.exe");
+        let started = if admin::is_elevated() {
+            admin::spawn_normal(&notepad, &path.display().to_string()) // Notepad doesn't need our rights
+        } else {
+            std::process::Command::new(notepad).arg(&path).spawn().map(drop)
+        };
+        started.map_err(|e| format!("Couldn't open Notepad: {e}\nThe settings are in {}", path.display()))
     });
     if let Err(e) = result {
         util::error_box(null_mut(), &e);
@@ -384,6 +493,7 @@ unsafe fn tray_remove(hwnd: HWND) {
 
 /// Show a Windows notification from the tray icon.
 pub fn notify(title: &str, text: &str) {
+    ADMIN_HINT_OPEN.store(false, Ordering::Relaxed);
     unsafe {
         let mut nid = tray_data(main_hwnd());
         nid.uFlags = NIF_INFO;
@@ -404,6 +514,8 @@ unsafe fn tray_menu(hwnd: HWND) -> usize {
     AppendMenuW(menu, MF_STRING, CMD_CAPTURE, wide(&format!("{capture}\t{}", cfg.hotkey)).as_ptr());
     AppendMenuW(menu, MF_SEPARATOR, 0, null());
     AppendMenuW(menu, MF_STRING | check, CMD_AUTOSTART, wide("Start with Windows").as_ptr());
+    let as_admin = if admin::is_elevated() && admin::is_enabled() { MF_CHECKED } else { MF_UNCHECKED };
+    AppendMenuW(menu, MF_STRING | as_admin, CMD_ADMIN, wide("Run as administrator").as_ptr());
     AppendMenuW(menu, MF_STRING, CMD_SETTINGS, wide("Settings").as_ptr());
     AppendMenuW(menu, MF_SEPARATOR, 0, null());
     AppendMenuW(menu, MF_STRING, CMD_RESTART, wide("Restart").as_ptr());

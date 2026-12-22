@@ -4,7 +4,7 @@ use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MB_SETFOREGROUND, MB_TOPMOST,
+    MessageBoxW, IDOK, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MB_OKCANCEL, MB_SETFOREGROUND, MB_TOPMOST,
 };
 
 /// UTF-16, NUL-terminated copy of `s` for Win32 APIs.
@@ -48,7 +48,12 @@ pub fn info_box(owner: HWND, text: &str) {
     message_box(owner, text, MB_ICONINFORMATION);
 }
 
-fn message_box(owner: HWND, text: &str, icon: u32) {
+/// Ask before doing something. True if the user clicked OK.
+pub fn confirm_box(owner: HWND, text: &str) -> bool {
+    message_box(owner, text, MB_OKCANCEL | MB_ICONINFORMATION) == IDOK
+}
+
+fn message_box(owner: HWND, text: &str, style: u32) -> i32 {
     let text = wide(text);
     let title = wide("Krop");
     unsafe {
@@ -56,8 +61,8 @@ fn message_box(owner: HWND, text: &str, icon: u32) {
             if owner.is_null() { null_mut() } else { owner },
             text.as_ptr(),
             title.as_ptr(),
-            MB_OK | icon | MB_TOPMOST | MB_SETFOREGROUND,
-        );
+            MB_OK | style | MB_TOPMOST | MB_SETFOREGROUND,
+        )
     }
 }
 

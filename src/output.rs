@@ -150,7 +150,7 @@ pub fn copy_to_clipboard(owner: HWND, img: &Image) -> Result<(), String> {
     }
 }
 
-fn known_folder(id: &GUID) -> Option<PathBuf> {
+pub fn known_folder(id: &GUID) -> Option<PathBuf> {
     unsafe {
         let mut p = null_mut();
         if SHGetKnownFolderPath(id, 0, null_mut(), &mut p) < 0 {

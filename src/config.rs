@@ -533,6 +533,21 @@ pub fn watch(hwnd: HWND, message: u32) {
     });
 }
 
+/// An empty file that remembers that the hint about admin apps was shown.
+fn admin_hint_file() -> Option<PathBuf> {
+    Some(dir()?.join("admin-hint-shown"))
+}
+
+pub fn admin_hint_shown() -> bool {
+    admin_hint_file().is_none_or(|f| f.exists())
+}
+
+pub fn remember_admin_hint() {
+    if let Some(file) = admin_hint_file() {
+        let _ = std::fs::write(file, "");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

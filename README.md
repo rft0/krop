@@ -127,6 +127,24 @@ Krop normally gets <kbd>PrtSc</kbd> before Windows does. If the Snipping Tool st
 </details>
 
 <details>
+<summary><b>The key does nothing while some apps are in front</b></summary>
+<br>
+
+Those apps run as administrator, like Task Manager or Hyper-V Manager. Windows hides key presses in them from normal apps. Krop tells you the first time this happens, and a click on that notification fixes it. You can also right-click the tray icon and turn on **Run as administrator**. Krop then copies itself to `C:\Program Files\Krop` and starts from there with administrator rights. Windows asks for permission once, not on every start.
+
+</details>
+
+<details>
+<summary><b>How do I update or remove Krop?</b></summary>
+<br>
+
+**To update,** exit Krop, replace `krop.exe` with the new one and start it. If you use **Run as administrator**, turn that on again afterwards, so the copy in `C:\Program Files\Krop` is replaced too.
+
+**To remove it,** turn off **Start with Windows** and **Run as administrator** in the tray menu, then choose **Exit**. Delete `krop.exe`, the settings folder `.krop` in your user folder and, if it exists, `C:\Program Files\Krop`.
+
+</details>
+
+<details>
 <summary><b>What about Alt+PrtSc and Win+PrtSc?</b></summary>
 <br>
 
@@ -188,6 +206,7 @@ For recordings, frames come straight from the graphics card (DXGI desktop duplic
 | [`icon_art.rs`](src/icon_art.rs) | The icon, drawn in code for the tray and the `.exe` |
 | [`icon.rs`](src/icon.rs) | Turns that drawing into a tray icon |
 | [`autostart.rs`](src/autostart.rs) | Start with Windows |
+| [`admin.rs`](src/admin.rs) | Run as administrator |
 | [`ui.rs`](src/ui.rs) | Colours, geometry and drawing shared by the windows |
 | [`util.rs`](src/util.rs) | Small shared helpers |
 | [`build.rs`](build.rs) | Puts the icon and app manifest into the `.exe` |

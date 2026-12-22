@@ -137,7 +137,7 @@ fn with<T>(f: impl FnOnce(&mut Overlay) -> T) -> Option<T> {
     })
 }
 
-fn is_active() -> bool {
+pub fn is_active() -> bool {
     STATE.with(|s| s.try_borrow().map(|b| b.is_some()).unwrap_or(true))
 }
 
